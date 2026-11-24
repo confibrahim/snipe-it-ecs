@@ -1,3 +1,26 @@
+# Git
+.git
+**/.git
+
+# Environment and secrets
+**/.env
+**/.env.*
+
+# Composer dependencies (installed in the deps stage)
 src/vendor/
-src/.git/
-src/.env
+
+# Node dependencies
+src/node_modules/
+
+# Logs and temporary files
+**/*.log
+**/storage/logs/*
+**/storage/framework/cache/*
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
