@@ -1,0 +1,80 @@
+# Create a stage for installing app dependencies defined in Composer.
+FROM php:8.2-cli AS deps 
+
+WORKDIR /app
+
+COPY src/composer.json src/composer.lock ./
+
+COPY --from=composer:2.10 /usr/bin/composer /usr/bin/composer
+
+COPY /src .
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libzip-dev \
+    libpng-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN docker-php-ext-install bcmath exif zip gd pdo_mysql
+
+RUN composer install --no-dev --no-interaction
+
+# Stage 2: Runtime
+FROM php:8.2-apache AS final
+
+WORKDIR /var/www/html
+
+# Install PHP extensions required at runtime
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libzip-dev \
+    libpng-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN docker-php-ext-install bcmath exif zip gd pdo_mysql
+
+# Enable Apache URL rewriting
+RUN a2enmod rewrite
+
+# Configure Apache to listen on port 8080 instead of the default port 80
+RUN sed -i 's/Listen 80/Listen 8080/' /etc/apache2/ports.conf \
+    && sed -i 's/<VirtualHost \*:80>/<VirtualHost *:8080>/' \
+       /etc/apache2/sites-available/000-default.conf
+
+# Configure Apache to serve Laravel's public directory
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
+
+RUN sed -ri \
+    -e "s!/var/www/html!${APACHE_DOCUMENT_ROOT}!g" \
+    /etc/apache2/sites-available/*.conf
+
+RUN sed -ri \
+    -e "s!<Directory /var/www/>!<Directory ${APACHE_DOCUMENT_ROOT}/>!g" \
+    /etc/apache2/apache2.conf
+
+# Allow Laravel's .htaccess rewrite rules
+RUN sed -ri \
+    '/<Directory \/var\/www\/html\/public\/>/,/<\/Directory>/s/AllowOverride None/AllowOverride All/' \
+    /etc/apache2/apache2.conf
+
+# Copy application files and Composer dependencies    
+COPY src/ /var/www/html/
+COPY --from=deps /app/vendor/ /var/www/html/vendor
+
+# Set permissions for Laravel directories and Apache runtime directories
+RUN mkdir -p /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
+    && chown -R www-data:www-data \
+       /var/www/html/storage \
+       /var/www/html/bootstrap/cache \
+       /var/www/html/public/uploads \
+       /var/run/apache2 \
+       /var/lock/apache2 \
+       /var/log/apache2
+
+ENV APACHE_RUN_USER=www-data \
+    APACHE_RUN_GROUP=www-data \
+    APACHE_PID_FILE=/tmp/apache2.pid
+
+USER www-data
+
+EXPOSE 8080
+
+CMD ["apache2-foreground"]
