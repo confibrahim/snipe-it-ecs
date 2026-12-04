@@ -1,31 +1,32 @@
-resource "aws_acm_certificate" "snipe-it-cert" {
-  domain_name       = "app.confibrahim.co.uk"
+resource "aws_acm_certificate" "cert" {
+  domain_name       = var.domain_name
   validation_method = "DNS"
 }
 
-data "aws_route53_zone" "example" {
-  name         = "app.confibrahim.co.uk"
-  private_zone = false
+data "cloudflare_zone" "confibrahim_zone" {
+  filter = {
+    name = "confibrahim.co.uk"
+  }
 }
 
-resource "aws_route53_record" "example" {
+resource "cloudflare_dns_record" "generated_validation" {
   for_each = {
-    for dvo in aws_acm_certificate.snipe-it-cert.domain_validation_options : dvo.domain_name => {
-      name   = dvo.resource_record_name
-      record = dvo.resource_record_value
-      type   = dvo.resource_record_type
+    for dvo in aws_acm_certificate.cert.domain_validation_options :
+    dvo.domain_name => {
+      name  = trimsuffix(trimsuffix(dvo.resource_record_name, "."), ".${data.cloudflare_zone.confibrahim_zone.name}")
+      value = trimsuffix(dvo.resource_record_value, ".")
     }
   }
 
-  allow_overwrite = true
-  name            = each.value.name
-  records         = [each.value.record]
-  ttl             = 60
-  type            = each.value.type
-  zone_id         = data.aws_route53_zone.snipe-it.zone_id
+  zone_id = data.cloudflare_zone.confibrahim_zone.id
+  name    = each.value.name
+  type    = "CNAME"
+  content = each.value.value
+  proxied = false
+  ttl = 3600
 }
 
-resource "aws_acm_certificate_validation" "snipe-it-cert" {
-  certificate_arn         = aws_acm_certificate.snipe-it-cert.arn
-  validation_record_fqdns = [for record in aws_route53_record.snipe-it-cert : record.fqdn]
+resource "aws_acm_certificate_validation" "app" {
+  certificate_arn         = aws_acm_certificate.cert.arn
+  validation_record_fqdns = [for record in cloudflare_dns_record.generated_validation : record.name]
 }

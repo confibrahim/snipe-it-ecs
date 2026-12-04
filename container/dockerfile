@@ -1,5 +1,5 @@
 # Stage 1: Compile PHP extensions
-FROM php:8.2-cli-trixie AS php-extensions
+FROM php:8.2-cli-trixie@sha256:e8442095dbbf1cf3694f4db2f1712ce231b73a827e9ee2b7dd6bdf6e25e906a9 AS php-extensions
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libzip-dev \
@@ -11,10 +11,11 @@ RUN docker-php-ext-install \
     exif \
     zip \
     gd \
-    pdo_mysql
+    pdo_mysql \
+    opcache 
 
 # Stage 2: Install Composer dependencies
-FROM php:8.2-cli-trixie AS deps 
+FROM php:8.2-cli-trixie@sha256:e8442095dbbf1cf3694f4db2f1712ce231b73a827e9ee2b7dd6bdf6e25e906a9 AS deps 
 
 WORKDIR /app
 
@@ -37,7 +38,7 @@ COPY /src .
 RUN composer install --no-dev --no-interaction
 
 # Stage 3: Final application image
-FROM php:8.2-apache-trixie AS final
+FROM php:8.2-apache-trixie@sha256:f395643225d4801c60f53a7e9e57c961ff9cd9e0230d7c64133ad72f0d7d65f5 AS final
 
 WORKDIR /var/www/html
 

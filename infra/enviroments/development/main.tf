@@ -1,10 +1,8 @@
-module "vpc" {
-  source = "./modules/networking/vpc"
+module "acm" {
+  source = "../../module/acm"
+  domain_name = "app.confibrahim.co.uk"
 }
 
-module "cloudinit" {
-  source        = "./modules/cloudinit"
-  user_data_key = "cloudinit-config.yaml"
-}
+
 
 

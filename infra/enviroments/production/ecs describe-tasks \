@@ -1,0 +1,104 @@
+{
+    "tasks": [
+        {
+            "attachments": [
+                {
+                    "id": "f05bfc03-b39e-4768-ace4-d037f5140bec",
+                    "type": "ElasticNetworkInterface",
+                    "status": "DELETED",
+                    "details": [
+                        {
+                            "name": "subnetId",
+                            "value": "subnet-024f168e0e3cada1a"
+                        },
+                        {
+                            "name": "networkInterfaceId",
+                            "value": "eni-0cfb16b4058a78952"
+                        },
+                        {
+                            "name": "macAddress",
+                            "value": "0a:ff:f6:72:98:8b"
+                        },
+                        {
+                            "name": "privateDnsName",
+                            "value": "ip-10-0-1-226.eu-west-2.compute.internal"
+                        },
+                        {
+                            "name": "privateIPv4Address",
+                            "value": "10.0.1.226"
+                        }
+                    ]
+                }
+            ],
+            "attributes": [
+                {
+                    "name": "ecs.cpu-architecture",
+                    "value": "x86_64"
+                }
+            ],
+            "availabilityZone": "eu-west-2b",
+            "clusterArn": "arn:aws:ecs:eu-west-2:129462560031:cluster/snipe-it-cluster",
+            "connectivity": "CONNECTED",
+            "connectivityAt": "2026-12-02T20:30:27.427000+00:00",
+            "containers": [
+                {
+                    "containerArn": "arn:aws:ecs:eu-west-2:129462560031:container/snipe-it-cluster/8dce128423c74a17afad0d05f4216d4d/e450dad4-a7db-49b8-8232-c39000c2d1f9",
+                    "taskArn": "arn:aws:ecs:eu-west-2:129462560031:task/snipe-it-cluster/8dce128423c74a17afad0d05f4216d4d",
+                    "name": "snipe-it-app-container",
+                    "image": "129462560031.dkr.ecr.eu-west-2.amazonaws.com/snipe-it-app:72891b3be8",
+                    "imageDigest": "sha256:bce97f5fea40e33a699d4e373c9ce5d15ec8b8c0194fb7c2c1132f311254b2cb",
+                    "runtimeId": "8dce128423c74a17afad0d05f4216d4d-1666586078",
+                    "lastStatus": "STOPPED",
+                    "exitCode": 255,
+                    "networkBindings": [],
+                    "networkInterfaces": [
+                        {
+                            "attachmentId": "f05bfc03-b39e-4768-ace4-d037f5140bec",
+                            "privateIpv4Address": "10.0.1.226"
+                        }
+                    ],
+                    "healthStatus": "UNKNOWN",
+                    "cpu": "0"
+                }
+            ],
+            "cpu": "256",
+            "createdAt": "2026-12-02T20:30:24.520000+00:00",
+            "desiredStatus": "STOPPED",
+            "enableExecuteCommand": false,
+            "executionStoppedAt": "2026-12-02T20:30:50.790000+00:00",
+            "group": "service:snipe-it-service",
+            "healthStatus": "UNKNOWN",
+            "lastStatus": "STOPPED",
+            "launchType": "FARGATE",
+            "memory": "512",
+            "overrides": {
+                "containerOverrides": [
+                    {
+                        "name": "snipe-it-app-container"
+                    }
+                ],
+                "inferenceAcceleratorOverrides": []
+            },
+            "platformVersion": "1.4.0",
+            "platformFamily": "Linux",
+            "pullStartedAt": "2026-12-02T20:30:35.423000+00:00",
+            "pullStoppedAt": "2026-12-02T20:30:50.324000+00:00",
+            "startedBy": "ecs-svc/5007484226343464255",
+            "stopCode": "TaskFailedToStart",
+            "stoppedAt": "2026-12-02T20:31:41.965000+00:00",
+            "stoppedReason": "Task failed to start",
+            "stoppingAt": "2026-12-02T20:31:07.604000+00:00",
+            "tags": [],
+            "taskArn": "arn:aws:ecs:eu-west-2:129462560031:task/snipe-it-cluster/8dce128423c74a17afad0d05f4216d4d",
+            "taskDefinitionArn": "arn:aws:ecs:eu-west-2:129462560031:task-definition/snipe-it-task:17",
+            "version": 5,
+            "ephemeralStorage": {
+                "sizeInGiB": 20
+            },
+            "fargateEphemeralStorage": {
+                "sizeInGiB": 20
+            }
+        }
+    ],
+    "failures": []
+}

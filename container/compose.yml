@@ -1,6 +1,6 @@
 services:
   app:
-    image: snipe-it:latest
+    image: snipe-it:72891b3be8
     ports:
       - "8080:8080"
     environment:

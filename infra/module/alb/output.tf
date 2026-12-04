@@ -3,3 +3,8 @@ output "alb_target_group_arn" {
   value       = aws_lb_target_group.snipe-it-alb-tg.arn
 }
 
+output "dns_name" {
+  description = "The DNS Name of the ALB resource"
+  value = aws_lb.snipe-it-alb.dns_name
+}
+

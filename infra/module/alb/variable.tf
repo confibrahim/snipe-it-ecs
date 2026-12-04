@@ -1,10 +1,10 @@
-variable "aws_security_groups" {
-  description = "The IDs of the security groups for the load balancer"
-  type        = list(string)
+variable "aws_security_group_alb" {
+  description = "The ID of the security group for the load balancer"
+  type        = string
 }
 
-variable "aws_subnets" {
-  description = "The IDs of the subnets for the load balancer"
+variable "public_subnet_ids" {
+  description = "The IDs of the public subnets for the load balancer"
   type        = list(string)
 }
 
@@ -13,3 +13,7 @@ variable "vpc_id" {
   type        = string
 }
 
+variable "acm_certificate_arn" {
+  description = "The ARN of the ACM certificate."
+  type        = string
+}

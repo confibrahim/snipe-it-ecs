@@ -5,6 +5,7 @@ output "ecr_repository_url" {
 
 output "image_tag" {
   description = "The tag of the Docker image to use for the Snipe-IT application."
-  value = 
+  value       = "latest"
 } 
+
 

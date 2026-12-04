@@ -16,38 +16,55 @@ resource "aws_ecs_cluster" "snipe-it-cluster" {
 
 # The ECS service is responsible for running and maintaining the desired number of Snipe-IT application tasks in the ECS cluster.
 
+data "aws_ecs_task_definition" "snipe-it-task_definition" {
+  task_definition = aws_ecs_task_definition.snipe-it-task_definition.family
+}
+
 resource "aws_ecs_service" "snipe-it-service" {
   name            = "snipe-it-service"
   cluster         = aws_ecs_cluster.snipe-it-cluster.id
-  task_definition = aws_ecs_task_definition.snipe-it-task_definition.arn
-  iam_role        = aws_iam_role.snipe-it-ecs.arn
-  depends_on      = [aws_iam_role_policy.snipe-it-ecs]
+  task_definition = data.aws_ecs_task_definition.snipe-it-task_definition.arn
+  launch_type    = "FARGATE"
+  depends_on = [aws_ecs_task_definition.snipe-it-task_definition]
+  force_new_deployment = true
+  desired_count   = 1
+
+
+  network_configuration {
+    subnets = [ var.private_subnet_ids[0], var.private_subnet_ids[1] ]
+    security_groups = [ var.aws_security_group_ecs ]
+  }
 
   load_balancer {
-    target_group_arn = aws_lb_target_group.snipe-it-alb.arn
+    target_group_arn = var.target_group_arn
     container_name   = "snipe-it-app-container"
     container_port   = 8080
   }
 
-  placement_constraints {
-    type       = "memberOf"
-    expression = "attribute:ecs.availability-zone in [eu-west-2a]"
-  }
 }
 
 # The ECS task definition is responsible for defining the Snipe-IT application container and its associated resources, such as CPU, memory, and environment variables.
-
 resource "aws_ecs_task_definition" "snipe-it-task_definition" {
   family                   = "snipe-it-task"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
   cpu                      = "256"
   memory                   = "512"
-  execution_role_arn       = aws_iam_role.ecs_execution.arn
-
+  execution_role_arn       = var.execution_role_arn
+  task_role_arn           = var.task_role_arn
+  
+  volume {
+      name = "efs-volume"
+      efs_volume_configuration {
+        file_system_id = var.efs_file_system_id
+        root_directory = "/"
+        transit_encryption = "ENABLED"
+      }
+    }
+  
   container_definitions = jsonencode([{
     name      = "snipe-it-app-container"
-    image     = "${aws_ecr_repository.snipe-it-ecr.repository_url}:${var.image_tag}"
+    image     = var.image
     essential = true
 
     portMappings = [{
@@ -56,16 +73,26 @@ resource "aws_ecs_task_definition" "snipe-it-task_definition" {
     }]
 
     environment = [
-      { name = "NODE_ENV", value = var.environment },
-      { name = "DB_HOST", value = aws_db_instance.snipe-it-db-instance.endpoint },
-      { name = "DB_PORT", value = aws_db_instance.snipe-it-db-instance.port },
-      { name = "zDB_DATABASE", value = var.db_name },
-      { name = "DB_USERNAME", value = var.db_username },
-      { name = "DB_CONNECTION", value = "mysql" },
-      { name = "APP_URL", value = var.app_url } 
-    ]
+  { name = "DB_HOST", value = var.db_host },
+  { name = "DB_PORT", value = tostring(var.db_port) },
+  { name = "DB_DATABASE", value = var.db_name },
+  { name = "DB_USERNAME", value = var.db_username },
+  { name = "DB_CONNECTION", value = "mysql" },
+  { name = "APP_URL", value = var.app_url }
+]
 
-   
+secrets = [
+  {
+    name      = "APP_KEY"
+    valueFrom = "${var.app_key_secret_arn}:APP_KEY::"
+  },
+  {
+    name      = "DB_PASSWORD"
+    valueFrom = "${var.db_password_secret_arn}:password::"
+  }
+]
+    
+      
 
     healthCheck = {
       command     = ["CMD-SHELL", "curl -f https://app.confibrahim.co.uk/health || exit 1"]

@@ -83,7 +83,7 @@ resource "aws_route_table" "snipe-rtb-private" {
 
   route {
     cidr_block = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.snipe-nat-gateway[1].id
+    nat_gateway_id = aws_nat_gateway.snipe-nat-gateway[0].id
 
   }
 
@@ -144,9 +144,7 @@ resource "aws_vpc_security_group_ingress_rule" "snipe-it-alb-8080" {
 resource "aws_vpc_security_group_egress_rule" "snipe-it-alb-egress" {
   security_group_id = aws_security_group.snipe-it-alb.id
   cidr_ipv4       = "0.0.0.0/0"
-  from_port   = 0
   ip_protocol       = "-1" # semantically equivalent to all ports
-  to_port     = 0
 }
 
 # ECS Security Group - ONLY accepts traffic from ALB
@@ -169,12 +167,18 @@ resource "aws_vpc_security_group_ingress_rule" "snipe-it-ecs" {
   to_port           = 80
 }
 
+resource "aws_vpc_security_group_ingress_rule" "snipe-it-efs" {
+  security_group_id = aws_security_group.snipe-it-ecs.id
+  referenced_security_group_id = aws_security_group.snipe-it-alb.id
+  from_port         = 2049
+  ip_protocol       = "tcp"
+  to_port           = 2049
+}
+
 resource "aws_vpc_security_group_egress_rule" "snipe-it-ecs" {
   security_group_id = aws_security_group.snipe-it-ecs.id
   cidr_ipv4       = "0.0.0.0/0"
-  from_port   = 0
   ip_protocol       = "-1" # semantically equivalent to all ports
-  to_port     = 0
 }
 
 # RDS Security Group - ONLY accepts traffic from ECS
@@ -195,14 +199,5 @@ resource "aws_vpc_security_group_ingress_rule" "snipe-it-rds-ingress" {
   from_port         = 3306
   ip_protocol       = "tcp"
   to_port           = 3306
-}
-
-resource "aws_vpc_security_group_egress_rule" "snipe-it-rds-egress" {
-  security_group_id = aws_security_group.snipe-it-rds.id
-  referenced_security_group_id = aws_security_group.snipe-it-ecs.id
-  cidr_ipv4       = "0.0.0.0/0"
-  from_port   = 0
-  ip_protocol       = "-1" # semantically equivalent to all ports
-  to_port     = 0
 }
 
