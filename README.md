@@ -1,216 +1,276 @@
 # Snipe-IT on AWS ECS Fargate
 
-A cloud infrastructure project deploying [Snipe-IT](https://snipeitapp.com/) using Docker, Amazon ECS Fargate and Terraform.
-
 ## Project Overview
 
-This project focuses on deploying Snipe-IT, an open-source IT asset management application, on AWS using containerisation and Infrastructure as Code.
+This project involves deploying [Snipe-IT](https://snipe-it.org/), an open-source IT asset management application, on AWS using Docker, Amazon ECS Fargate and Terraform.
 
-Having worked with IT asset management during my time in IT support, I chose Snipe-IT to explore how an application I was familiar with operationally works behind the scenes, including its application architecture, database requirements, persistent storage and supporting infrastructure.
+Having worked with IT asset management in IT support, I wanted to understand how an application like Snipe-IT operates behind the scenes, from containerisation and application storage to the cloud infrastructure supporting it.
 
-The objective is to build a maintainable cloud deployment while applying practical experience with AWS, Docker, Terraform, networking and infrastructure design.
+The infrastructure is designed around modular Terraform configuration, network separation, persistent storage and managed AWS services.
+
+### Project Objectives
+
+- Containerise Snipe-IT using Docker and deploy it through Amazon ECS Fargate.
+- Provision AWS infrastructure using reusable Terraform modules.
+- Separate public-facing resources from private application and data resources.
+- Configure persistent storage using Amazon EFS and Amazon RDS.
+- Secure application access using HTTPS and AWS Certificate Manager.
+- Use Cloudflare for DNS management and ACM DNS validation.
 
 ## Architecture
 
-The application runs on Amazon ECS Fargate within a custom VPC. An internet-facing Application Load Balancer provides the entry point, while the ECS tasks and data services remain in private subnets.
+The infrastructure is deployed across two Availability Zones, using public and private subnets to separate internet-facing resources from application and data services.
 
-Cloudflare manages DNS, with AWS Certificate Manager providing the TLS certificate used by the Application Load Balancer.
+### Architecture Diagram
 
-### AWS Architecture
+<!-- TODO: Add the final architecture diagram here. -->
 
-**Core components:**
+The diagram should illustrate:
 
-- **Amazon VPC:** Provides an isolated network environment across two public and two private subnets.
-- **Internet Gateway:** Provides internet connectivity for resources in public subnets.
-- **NAT Gateway:** Allows resources in private subnets to initiate outbound internet connections.
-- **Application Load Balancer:** Receives incoming application traffic and forwards requests to healthy ECS targets.
-- **Amazon ECS Fargate:** Runs the containerised Snipe-IT application without requiring management of underlying EC2 container hosts.
-- **Amazon ECR:** Stores the Docker images used by ECS.
-- **Amazon RDS:** Stores the application's relational database records.
-- **Amazon EFS:** Provides persistent shared file storage for the application.
-- **AWS Certificate Manager:** Manages the TLS certificate used by the ALB.
-- **Cloudflare:** Manages DNS records and domain configuration.
+- Cloudflare DNS pointing to the Application Load Balancer.
+- ACM certificate attached to the ALB HTTPS listener.
+- An internet-facing ALB deployed in public subnets.
+- ECS Fargate tasks deployed in private subnets.
+- Amazon RDS deployed across the intended Availability Zones.
+- Amazon EFS with mount targets in both private subnets.
+- Internet Gateway and NAT Gateway routing.
+- Security group boundaries and traffic flow.
 
-### Network Design
+The diagram will be updated to reflect the final deployed infrastructure.
 
-The VPC uses two public subnets and two private subnets.
+## AWS Architecture and Design Decisions
 
-- Public subnets host the internet-facing Application Load Balancer.
-- Private subnets contain the ECS tasks and data services.
-- The Internet Gateway provides internet connectivity to the public subnets.
-- The NAT Gateway allows private resources that require external connectivity to initiate outbound connections.
+### Amazon VPC and Networking
 
-ECS tasks are kept in private subnets to prevent direct public internet access. Incoming application traffic is handled through the Application Load Balancer.
+A custom VPC provides network isolation for the application infrastructure.
 
-The infrastructure uses multiple Availability Zones to distribute selected resources across the network. This does not mean that the entire application stack is duplicated in each Availability Zone.
+The network consists of:
+- Two public subnets across separate Availability Zones.
+- Two private subnets across separate Availability Zones.
+- An Internet Gateway for internet connectivity to public subnets.
+- A NAT Gateway to allow resources in private subnets to initiate outbound internet connections.
+- Route tables controlling traffic between the subnets and external networks.
 
-### Application Traffic Flow
+The Application Load Balancer is deployed in the public subnets, while ECS tasks and data services are kept within the private network.
 
-1. A user accesses the application through its custom domain.
+### Amazon ECS Fargate
+
+Amazon ECS manages the containerised application, while Fargate provides the underlying compute without requiring EC2 container instances to be provisioned or maintained.
+
+Fargate was chosen to reduce the operational overhead associated with managing container hosts, allowing the focus to remain on the application and its supporting infrastructure.
+
+ECS tasks run in private subnets and receive application traffic through the Application Load Balancer.
+
+### Application Load Balancer
+
+The internet-facing Application Load Balancer provides the entry point for incoming application traffic.
+
+It:
+- Receives incoming HTTPS requests.
+- Terminates TLS using an ACM-managed certificate.
+- Forwards requests to the ECS target group.
+- Uses health checks to determine whether registered targets are healthy.
+
+### Amazon RDS
+
+Amazon RDS provides managed relational database storage for Snipe-IT.
+
+Application records and other structured data are stored independently of the container lifecycle, ensuring that replacing an ECS task does not mean losing the application's database.
+
+### Amazon EFS
+
+Amazon EFS provides persistent shared file storage for the application.
+
+EFS mount targets are configured in both private subnets, allowing resources in the respective Availability Zones to access the shared file system.
+
+This means application files can persist independently of individual ECS task lifecycles.
+
+### Availability Zone Design
+
+Selected resources are distributed across two Availability Zones to improve infrastructure resilience.
+
+This does not mean that the entire application stack is duplicated in each Availability Zone. Resources are deployed according to their individual service configurations and availability requirements.
+
+## Application Traffic Flow
+
+1. A user accesses the application through the custom domain.
 2. Cloudflare DNS resolves the domain to the Application Load Balancer.
-3. The ALB receives the HTTPS request using its ACM certificate.
-4. The ALB forwards the request to the ECS target group.
-5. The target group routes traffic to healthy ECS tasks.
-6. The Snipe-IT application interacts with RDS for database records and EFS for persistent application files.
+3. The ALB receives the HTTPS request and terminates TLS using the ACM certificate.
+4. The ALB forwards the request to a healthy ECS task through its target group.
+5. The Snipe-IT application communicates with Amazon RDS and accesses persistent files through Amazon EFS.
 
-## Infrastructure as Code — Terraform
+## Terraform Infrastructure as Code
 
-The AWS infrastructure is provisioned using Terraform.
+Terraform is used to provision and manage the AWS infrastructure.
 
-Rather than managing resources individually through the AWS Management Console, infrastructure is defined declaratively and managed through version-controlled configuration.
+The configuration follows a modular structure, separating infrastructure components into reusable child modules.
 
-### Modular Architecture
+The root configuration orchestrates these modules and passes the required inputs through variables, while module outputs expose resource attributes to other parts of the infrastructure.
 
-The Terraform configuration is organised into reusable child modules, with separate root modules for development and production environments.
+This approach helps reduce duplicated configuration and makes the infrastructure easier to maintain.
 
-This approach provides:
+### Environment Separation
 
-- Reusable infrastructure components.
-- Clear separation of responsibilities.
-- Consistent resource configuration.
-- Smaller module interfaces through input variables and outputs.
-- Reduced duplication through the DRY principle.
+Development and production environments use separate root configurations, allowing each environment to be managed independently.
 
-The root modules orchestrate the child modules, passing configuration through variables and consuming resource attributes through outputs.
-
-### Terraform State Management
+### Remote State Management
 
 Terraform state is stored remotely in an Amazon S3 backend.
 
-Remote state provides a central location for infrastructure state, allowing users and automation to work against a shared state rather than relying on individual local state files.
+The backend uses S3 lock files to prevent concurrent Terraform operations from modifying the same state simultaneously.
 
-State locking is also configured to help prevent concurrent Terraform operations from modifying the same state simultaneously.
+S3 versioning is also used to retain previous state versions, providing a recovery mechanism if the state needs to be restored.
 
-Development and production are managed independently through separate root modules and state configurations.
+## Docker and Containerisation
 
-## Containerisation — Docker
+Snipe-IT is packaged into a Docker image using a multi-stage Dockerfile.
 
-Snipe-IT is containerised using a custom multi-stage Docker build.
+The build process separates dependency installation and compilation from the final runtime image.
 
-The Dockerfile handles:
+The Dockerfile:
+- Installs the required PHP extensions.
+- Installs application dependencies using Composer.
+- Copies the required compiled extensions into the final image.
+- Configures Apache to serve the application's `public` directory.
+- Configures the required runtime directory permissions.
+- Runs the application using a non-root container user.
 
-- Installation and compilation of required PHP extensions.
-- Composer dependency installation.
-- Apache configuration to serve the application's `public` directory.
-- Application and Apache runtime directory permissions.
-- Creation of a dedicated non-root container user.
+A `.dockerignore` file excludes unnecessary files from the Docker build context, while `.gitignore` prevents specified local files from being committed to the repository.
 
-### Image Optimisation
+Images are tagged using Git commit SHA values to help identify the version being deployed.
 
-The multi-stage build separates build-time dependencies from the final runtime image.
+## Amazon ECR and Deployment
 
-Compiled PHP extensions are copied from the build stage into the final image rather than being repeatedly installed in each stage.
-
-Docker layer caching is also used to reduce unnecessary rebuild work.
-
-Images are tagged using the Git commit SHA, providing traceability between a built image and its corresponding source-code revision.
-
-## Container Registry and Deployment
-
-Amazon Elastic Container Registry (ECR) is used to store the application images.
+Amazon Elastic Container Registry (ECR) stores the built Docker images.
 
 The deployment process involves:
-
 1. Building the Docker image.
-2. Tagging the image with the Git commit SHA.
+2. Tagging the image.
 3. Pushing the image to the ECR repository.
 4. Referencing the image URI in the ECS task definition.
-5. Running the application through ECS Fargate.
+5. Deploying the task definition through the ECS service.
 
-The ECS task definition specifies the container image and its runtime configuration.
+ECR provides a central location for storing and retrieving the container images used by ECS.
 
-## Persistent Application Storage
+## Cloudflare DNS and AWS Certificate Manager
 
-EFS mount targets are deployed in both private subnets, providing network access to the shared file system from the intended Availability Zones.
+Cloudflare manages the DNS records for the application's custom domain.
 
-| Service | Purpose |
-|---|---|
-| Amazon RDS | Stores structured application data, including asset records and other relational data |
-| Amazon EFS | Provides persistent shared file storage accessible by ECS tasks |
+The domain resolves to the Application Load Balancer, keeping DNS management separate from the AWS compute infrastructure.
 
-Using EFS means application files can remain available when an ECS task is stopped and replaced. A replacement task can mount the same filesystem rather than relying on data stored in the previous container's writable filesystem.
+AWS Certificate Manager provides the TLS certificate used by the ALB.
 
-RDS independently maintains the application's database storage.
+DNS validation is configured through Terraform:
+1. ACM generates the DNS validation record details.
+2. Terraform creates the required DNS records through the Cloudflare provider.
+3. ACM checks the DNS records to verify domain ownership.
+4. Once validated, the certificate can be attached to the ALB HTTPS listener.
 
-## Security and Connectivity
+## Deployment Evidence
 
-Security is considered across the network, container and AWS resource layers.
+The following screenshots demonstrate the deployed infrastructure and application.
 
-### Network Security
+### ECS Service
 
-- ECS tasks run in private subnets.
-- The ALB acts as the public entry point.
-- Security groups restrict inbound traffic between application and data services.
-- Database and EFS access is restricted to the required network sources.
+<!-- TODO: Add screenshot showing the ECS service and running tasks. -->
 
-### Container Security
+### Live Application
 
-- A dedicated non-root user is configured in the container.
-- Apache is configured to serve the application's public directory.
-- `.dockerignore` excludes unnecessary files from the Docker build context.
-- `.gitignore` helps prevent environment-specific files from being committed to source control.
+<!-- TODO: Add screenshot showing Snipe-IT running through the custom domain over HTTPS. -->
 
-### HTTPS and TLS
+### Supporting AWS Infrastructure
 
-HTTPS is configured through an ACM certificate attached to the ALB's HTTPS listener.
+<!-- TODO: Add relevant screenshots of the ALB, RDS and EFS configuration. -->
 
-The ALB handles the incoming TLS connection and forwards requests to the ECS application targets.
+## Reproducing the Setup
 
-## DNS and Domain Management — Cloudflare
+The following outlines the process for deploying the infrastructure and application.
 
-Cloudflare is used to manage DNS independently of the AWS infrastructure.
+### Prerequisites
 
-The custom domain resolves to the ALB endpoint through a Cloudflare DNS record.
+Before starting, ensure you have:
 
-Terraform integrates the Cloudflare provider with AWS Certificate Manager to automate DNS validation.
+- An AWS account with the required permissions.
+- Terraform installed.
+- Docker installed.
+- A Cloudflare account and a domain managed through Cloudflare.
+- AWS credentials configured locally.
+- Cloudflare API credentials with the permissions required to manage DNS records.
 
-The process involves:
+### 1. Clone the Repository
 
-1. ACM generates the DNS validation record details for the requested domain.
-2. Terraform creates the corresponding DNS validation records through Cloudflare.
-3. ACM checks the records to verify domain control.
-4. Once validation succeeds, the certificate can be used by the ALB.
+```bash
+git clone https://github.com/confibrahim/snipe-it-ecs.git
+cd snipe-it-ecs
+```
 
-Keeping DNS management separate from AWS compute also provides flexibility if the application backend needs to move to another cloud provider in the future.
+### 2. Configure the Environment
+
+Navigate to the relevant environment directory and configure the required Terraform variables.
+
+Ensure that the AWS provider and Cloudflare provider have the necessary credentials available.
+
+Do not commit credentials, secrets or environment-specific sensitive values to the repository.
+
+### 3. Initialise Terraform
+
+From the relevant environment directory, initialise Terraform:
+
+```bash
+terraform init
+```
+
+### 4. Review the Infrastructure Plan
+
+Review the proposed infrastructure changes before applying them:
+
+```bash
+terraform plan
+```
+
+### 5. Provision the Infrastructure
+
+Apply the Terraform configuration:
+
+```bash
+terraform apply
+```
+
+Review the proposed changes and confirm the operation.
+
+### 6. Build and Push the Docker Image
+
+Build the Snipe-IT Docker image, tag it for the ECR repository and push it to Amazon ECR.
+
+The image URI must then be referenced by the ECS task definition.
+
+### 7. Deploy and Verify the Application
+
+Deploy the required ECS task definition and verify that the ECS service has healthy running tasks.
+
+Once the DNS record and ACM certificate are configured, access the application through the custom domain using HTTPS.
+
+**Note:** The exact variable values, credentials and environment-specific configuration must be supplied by whoever reproduces the deployment. Refer to the Terraform configuration for the required inputs.
 
 ## Technology Stack
 
-**Cloud Infrastructure**
-- AWS VPC
-- Amazon ECS Fargate
-- Amazon ECR
-- Amazon RDS
-- Amazon EFS
-- Application Load Balancer
-- AWS IAM
-- AWS Certificate Manager
-- Amazon S3
+| Area | Technologies |
+|---|---|
+| Cloud | AWS |
+| Containerisation | Docker |
+| Container Orchestration | Amazon ECS Fargate |
+| Container Registry | Amazon ECR |
+| Infrastructure as Code | Terraform |
+| Networking | Amazon VPC, Subnets, Internet Gateway, NAT Gateway |
+| Load Balancing | Application Load Balancer |
+| Database | Amazon RDS |
+| Persistent Storage | Amazon EFS |
+| DNS | Cloudflare |
+| TLS | AWS Certificate Manager |
+| State Management | Amazon S3 |
 
-**Infrastructure as Code**
-- Terraform
-- Terraform modules
-- AWS provider
-- Cloudflare provider
+## Project Status
 
-**Containerisation**
-- Docker
-- Multi-stage builds
-- Apache
-- PHP
-- Composer
+This is an ongoing infrastructure project focused on deploying and managing Snipe-IT on AWS using containerisation and Infrastructure as Code.
 
-**Networking and DNS**
-- Cloudflare DNS
-- HTTPS / TLS
-- VPC networking
-- Security groups
-- Internet Gateway
-- NAT Gateway
-
-**Version Control**
-- Git
-- GitHub
-
----
-
-*This project is an ongoing practical exercise in designing, deploying and maintaining cloud infrastructure using AWS, Terraform and containerisation.*
+The repository documents the architecture, implementation and deployment process as the project develops.
