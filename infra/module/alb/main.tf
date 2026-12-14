@@ -16,8 +16,8 @@ resource "aws_lb" "snipe-it-alb" {
 
 resource "aws_lb_target_group" "snipe-it-alb-tg" {
   name_prefix = "tg"
-  port        = 80
-  protocol    = "HTTPS"
+  port        = 8080
+  protocol    = "HTTP"
   vpc_id      = var.vpc_id
   target_type = "ip"
 

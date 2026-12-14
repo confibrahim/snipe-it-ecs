@@ -53,15 +53,6 @@ resource "aws_ecs_task_definition" "snipe-it-task_definition" {
   execution_role_arn       = var.execution_role_arn
   task_role_arn           = var.task_role_arn
   
-  volume {
-      name = "efs-volume"
-      efs_volume_configuration {
-        file_system_id = var.efs_file_system_id
-        root_directory = "/"
-        transit_encryption = "ENABLED"
-      }
-    }
-  
   container_definitions = jsonencode([{
     name      = "snipe-it-app-container"
     image     = var.image
@@ -95,10 +86,10 @@ secrets = [
       
 
     healthCheck = {
-      command     = ["CMD-SHELL", "curl -f https://app.confibrahim.co.uk/health || exit 1"]
+      command     = ["CMD-SHELL", "curl -f http://localhost:8080/health || exit 1"]
       interval    = 30
       timeout     = 5
-      retries     = 3
+      retries     = 1
       startPeriod = 60
     }
   }])

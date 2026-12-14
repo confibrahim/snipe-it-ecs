@@ -15,4 +15,5 @@ resource "aws_db_instance" "snipe-it-db-instance" {
   master_user_secret_kms_key_id = aws_kms_key.snipe-it-db-kms.key_id
   username                      = "snipeituser"
   parameter_group_name          = "default.mysql8.0"
+  skip_final_snapshot           = true
 }

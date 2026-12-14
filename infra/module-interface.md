@@ -16,3 +16,15 @@
 | alb    | 
          
 
+
+
+        
+ volume {
+      name = "efs-volume"
+      efs_volume_configuration {
+        file_system_id = var.efs_file_system_id
+        root_directory = "/"
+        transit_encryption = "ENABLED"
+      }
+    }        
+
