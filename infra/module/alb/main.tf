@@ -7,7 +7,7 @@ resource "aws_lb" "snipe-it-alb" {
   security_groups    = [var.aws_security_group_alb]
   subnets            = var.public_subnet_ids
 
-  enable_deletion_protection = true
+  enable_deletion_protection = false
 
   tags = {
     Environment = "production"

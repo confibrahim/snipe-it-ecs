@@ -40,14 +40,19 @@ module "alb" {
   acm_certificate_arn    = module.acm.acm_certificate_arn
 }
 
-module "ecr" {
-  source      = "../../module/ecr"
-  environment = "production"
-  app_name    = "snipe-it-app"
-}
 
 data "aws_secretsmanager_secret" "app_key_secret" {
   name = "APP_KEY"
+}
+
+data "terraform_remote_state" "ecr" {
+  backend = "s3"
+
+  config = {
+    bucket = "ecr-my-terraform-state"
+    key    = "ecr/terraform.tfstate"
+    region = "eu-west-2"
+  }
 }
 
 module "ecs" {
@@ -56,7 +61,7 @@ module "ecs" {
   aws_security_group_ecs = module.vpc.aws_security_group_ecs
   execution_role_arn     = module.iam.ecs_execution_role_arn
   task_role_arn          = module.iam.ecs_task_role_arn
-  image                  = "${module.ecr.ecr_repository_url}:${module.ecr.image_tag}"
+  image                  = "${data.terraform_remote_state.ecr.outputs.ecr_repository_url}:${data.terraform_remote_state.ecr.outputs.image_tag}"
   target_group_arn       = module.alb.alb_target_group_arn
   efs_mount_arn          = module.efs.efs_mount_arn
   efs_file_system_id     = module.efs.efs_file_system_id
